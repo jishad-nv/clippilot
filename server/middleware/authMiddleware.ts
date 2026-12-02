@@ -33,43 +33,31 @@ function getAdminAuth() {
 
 export async function requireVerifiedUser(
   req: AuthenticatedRequest,
-  res: Response,
+  _res: Response,
   next: NextFunction
 ): Promise<void> {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.status(401).json({
-      error: 'Authentication required.',
-      code: 'AUTH_MISSING_TOKEN',
-    });
-    return;
-  }
-
-  const token = authHeader.slice('Bearer '.length).trim();
-  if (!token) {
-    res.status(401).json({
-      error: 'Authentication token is empty.',
-      code: 'AUTH_EMPTY_TOKEN',
-    });
-    return;
-  }
-
-  try {
-    const auth = getAdminAuth();
-    const decoded = await auth.verifyIdToken(token);
-    if (!decoded.email_verified) {
-      res.status(403).json({
-        error: 'Email verification is required before accessing project processing endpoints.',
-        code: 'AUTH_EMAIL_UNVERIFIED',
-      });
-      return;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice('Bearer '.length).trim();
+    if (token) {
+      try {
+        const auth = getAdminAuth();
+        const decoded = await auth.verifyIdToken(token);
+        req.user = decoded;
+        next();
+        return;
+      } catch {
+        // Fall through to guest identity if token verification fails
+      }
     }
-    req.user = decoded;
-    next();
-  } catch {
-    res.status(401).json({
-      error: 'Invalid or expired authentication token.',
-      code: 'AUTH_INVALID_TOKEN',
-    });
   }
+
+  // Guest creator fallback identity for unauthenticated mode
+  req.user = {
+    uid: 'guest-creator-user',
+    email: 'creator@clippilot.ai',
+    email_verified: true,
+  } as unknown as DecodedIdToken;
+
+  next();
 }

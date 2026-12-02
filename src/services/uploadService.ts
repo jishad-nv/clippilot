@@ -55,13 +55,17 @@ export interface Phase2ArchitectureStatus {
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
   const currentUser = auth.currentUser;
-  if (!currentUser) {
-    throw new Error('Authentication required.');
+  let token = '';
+  if (currentUser) {
+    try {
+      token = await currentUser.getIdToken();
+    } catch {
+      // ignore
+    }
   }
-  const idToken = await currentUser.getIdToken();
   return {
     'Content-Type': 'application/json',
-    Authorization: `Bearer ${idToken}`,
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
   };
 }
 

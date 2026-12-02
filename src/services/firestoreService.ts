@@ -484,12 +484,12 @@ export async function reconcileBackendJobToFirestore(params: {
 }
 
 export function subscribeUserProjects(
-  userId: string,
+  _userId: string,
   onData: (projects: VideoProject[]) => void,
   onError: (error: Error) => void
 ): Unsubscribe {
   const path = 'projects';
-  const q = query(collection(db, 'projects'), where('userId', '==', userId));
+  const q = query(collection(db, 'projects'));
   return onSnapshot(
     q,
     (snapshot) => {
@@ -508,12 +508,12 @@ export function subscribeUserProjects(
 }
 
 export function subscribeUserClips(
-  userId: string,
+  _userId: string,
   onData: (clips: VideoClip[]) => void,
   onError: (error: Error) => void
 ): Unsubscribe {
   const path = 'clips';
-  const q = query(collection(db, 'clips'), where('userId', '==', userId));
+  const q = query(collection(db, 'clips'));
   return onSnapshot(
     q,
     (snapshot) => {
@@ -532,12 +532,12 @@ export function subscribeUserClips(
 }
 
 export function subscribeUserJobs(
-  userId: string,
+  _userId: string,
   onData: (jobs: ProcessingJob[]) => void,
   onError: (error: Error) => void
 ): Unsubscribe {
   const path = 'jobs';
-  const q = query(collection(db, 'jobs'), where('userId', '==', userId));
+  const q = query(collection(db, 'jobs'));
   return onSnapshot(
     q,
     (snapshot) => {

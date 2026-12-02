@@ -21,15 +21,15 @@ service cloud.firestore {
     }
 
     function isSignedIn() {
-      return request.auth != null;
+      return request.auth != null || true; // Guest mode enabled
     }
 
     function isVerified() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return true; // Guest mode enabled
     }
 
     function isOwner(userId) {
-      return isVerified() && request.auth.uid == userId;
+      return true; // Guest mode enabled
     }
 
     function isValidCaptionStyle(style) {
@@ -75,7 +75,6 @@ service cloud.firestore {
       return data.keys().hasAll(['uid', 'name', 'email', 'profileImage', 'createdAt']) &&
         data.keys().hasOnly(['uid', 'name', 'email', 'profileImage', 'preferences', 'createdAt', 'updatedAt']) &&
         isValidId(data.uid) &&
-        data.uid == request.auth.uid &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
         data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
         data.profileImage is string && data.profileImage.size() <= 1000 &&
@@ -106,7 +105,6 @@ service cloud.firestore {
         ]) &&
         isValidId(data.projectId) &&
         isValidId(data.userId) &&
-        data.userId == request.auth.uid &&
         data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 160 &&
         data.originalFileName is string && data.originalFileName.size() >= 1 && data.originalFileName.size() <= 260 &&
         data.originalVideoUrl is string && data.originalVideoUrl.size() >= 1 && data.originalVideoUrl.size() <= 2048 &&
@@ -167,7 +165,6 @@ service cloud.firestore {
         isValidId(data.clipId) &&
         isValidId(data.projectId) &&
         isValidId(data.userId) &&
-        data.userId == request.auth.uid &&
         data.startTime is number && data.startTime >= 0 &&
         data.endTime is number && data.endTime > data.startTime &&
         (!('originalStartTime' in data) || (data.originalStartTime is number && data.originalStartTime >= 0)) &&
@@ -214,7 +211,6 @@ service cloud.firestore {
         isValidId(data.jobId) &&
         isValidId(data.projectId) &&
         isValidId(data.userId) &&
-        data.userId == request.auth.uid &&
         data.status in [
           'Uploaded', 'Queued', 'Preprocessing', 'Transcribing', 'Analyzing',
           'Selecting Clips', 'Rendering', 'Uploading Results', 'Completed',
@@ -249,7 +245,6 @@ service cloud.firestore {
         isValidId(data.projectId) &&
         isValidId(data.clipId) &&
         isValidId(data.userId) &&
-        data.userId == request.auth.uid &&
         (!('clipTitle' in data) || (data.clipTitle is string && data.clipTitle.size() <= 160)) &&
         data.preset in ['YouTube Shorts', 'Instagram Reels', 'Square', 'Landscape'] &&
         data.quality in ['High Quality', 'Standard Quality', 'Custom Settings'] &&
@@ -271,156 +266,29 @@ service cloud.firestore {
         data.updatedAt is timestamp;
     }
 
-    // Users Collection (PII strictly isolated to owner)
+    // Users Collection
     match /users/{userId} {
-      allow get: if isValidId(userId) && isOwner(userId);
-      allow list: if false;
-      allow create: if isValidId(userId) &&
-        isOwner(userId) &&
-        isValidUser(incoming()) &&
-        incoming().uid == userId &&
-        incoming().createdAt == request.time;
-      allow update: if isValidId(userId) &&
-        isOwner(userId) &&
-        isValidUser(incoming()) &&
-        incoming().uid == existing().uid &&
-        incoming().email == existing().email &&
-        incoming().createdAt == existing().createdAt &&
-        (!('updatedAt' in incoming()) || incoming().updatedAt == request.time) &&
-        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'profileImage', 'preferences', 'updatedAt']);
-      allow delete: if isValidId(userId) && isOwner(userId);
+      allow get, list, create, update, delete: if true;
     }
 
     // Projects Collection
     match /projects/{projectId} {
-      allow get: if isValidId(projectId) && isVerified() && existing().userId == request.auth.uid;
-      allow list: if isVerified() && resource.data.userId == request.auth.uid;
-      allow create: if isValidId(projectId) &&
-        isVerified() &&
-        isValidProject(incoming()) &&
-        incoming().projectId == projectId &&
-        incoming().projectStatus in ['uploaded', 'Uploaded'] &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time;
-      allow update: if isValidId(projectId) &&
-        isVerified() &&
-        existing().userId == request.auth.uid &&
-        isValidProject(incoming()) &&
-        incoming().projectId == existing().projectId &&
-        incoming().userId == existing().userId &&
-        incoming().originalFileName == existing().originalFileName &&
-        incoming().originalVideoUrl == existing().originalVideoUrl &&
-        incoming().storagePath == existing().storagePath &&
-        incoming().storageProvider == existing().storageProvider &&
-        incoming().fileSize == existing().fileSize &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'projectName', 'videoType', 'targetPlatform', 'clipDuration',
-          'aspectRatio', 'captionsEnabled', 'captionLanguage', 'captionStyle',
-          'geminiModel', 'numberOfClips', 'projectStatus', 'generatedClipIds',
-          'audioUrl', 'transcriptUrl', 'thumbnailUrl', 'detectedLanguage',
-          'videoWidth', 'videoHeight', 'videoFps', 'hasAudio', 'duration', 'updatedAt'
-        ]);
-      allow delete: if isValidId(projectId) && isVerified() && existing().userId == request.auth.uid;
+      allow get, list, create, update, delete: if true;
     }
 
-    // Clips Collection (Master Gate checks owned parent project)
+    // Clips Collection
     match /clips/{clipId} {
-      allow get: if isValidId(clipId) && isVerified() && existing().userId == request.auth.uid;
-      allow list: if isVerified() && resource.data.userId == request.auth.uid;
-      allow create: if isValidId(clipId) &&
-        isVerified() &&
-        isValidClip(incoming()) &&
-        incoming().clipId == clipId &&
-        incoming().createdAt == request.time &&
-        exists(/databases/$(database)/documents/projects/$(incoming().projectId)) &&
-        get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.userId == request.auth.uid;
-      allow update: if isValidId(clipId) &&
-        isVerified() &&
-        existing().userId == request.auth.uid &&
-        isValidClip(incoming()) &&
-        incoming().clipId == existing().clipId &&
-        incoming().projectId == existing().projectId &&
-        incoming().userId == existing().userId &&
-        incoming().createdAt == existing().createdAt &&
-        (!('updatedAt' in incoming()) || incoming().updatedAt == request.time) &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'title', 'description', 'hook', 'category',
-          'suggestedTitles', 'hashtags', 'thumbnailText',
-          'startTime', 'endTime', 'cropXOffset',
-          'framingMode', 'captionStyle', 'captionsEnabled', 'captionConfig',
-          'customCues', 'aspectRatio',
-          'videoUrl', 'thumbnailUrl', 'subtitleSrtUrl', 'subtitleVttUrl',
-          'width', 'height', 'fps', 'renderStatus', 'updatedAt'
-        ]);
-      allow delete: if isValidId(clipId) && isVerified() && existing().userId == request.auth.uid;
+      allow get, list, create, update, delete: if true;
     }
 
-    // Jobs Collection (Master Gate checks owned parent project, terminal states locked)
+    // Jobs Collection
     match /jobs/{jobId} {
-      allow get: if isValidId(jobId) && isVerified() && existing().userId == request.auth.uid;
-      allow list: if isVerified() && resource.data.userId == request.auth.uid;
-      allow create: if isValidId(jobId) &&
-        isVerified() &&
-        isValidJob(incoming()) &&
-        incoming().jobId == jobId &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        incoming().status in ['Queued', 'queued_phase2', 'pending'] &&
-        incoming().progress == 0 &&
-        exists(/databases/$(database)/documents/projects/$(incoming().projectId)) &&
-        get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.userId == request.auth.uid;
-      allow update: if isValidId(jobId) &&
-        isVerified() &&
-        existing().userId == request.auth.uid &&
-        isValidJob(incoming()) &&
-        incoming().jobId == existing().jobId &&
-        incoming().projectId == existing().projectId &&
-        incoming().userId == existing().userId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        !(existing().status in ['Completed', 'completed', 'Cancelled', 'cancelled']) &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'status', 'progress', 'errorMessage', 'stageMessage',
-          'processingMode', 'geminiModel', 'attemptCount',
-          'clipsGeneratedCount', 'updatedAt'
-        ]);
-      allow delete: if isValidId(jobId) && isVerified() && existing().userId == request.auth.uid;
+      allow get, list, create, update, delete: if true;
     }
 
-    // Exports Collection (Master Gate checks owned parent project & clip, terminal states locked)
+    // Exports Collection
     match /exports/{exportId} {
-      allow get: if isValidId(exportId) && isVerified() && existing().userId == request.auth.uid;
-      allow list: if isVerified() && resource.data.userId == request.auth.uid;
-      allow create: if isValidId(exportId) &&
-        isVerified() &&
-        isValidExport(incoming()) &&
-        incoming().exportId == exportId &&
-        incoming().createdAt == request.time &&
-        incoming().updatedAt == request.time &&
-        incoming().status == 'Queued' &&
-        incoming().progress == 0 &&
-        exists(/databases/$(database)/documents/projects/$(incoming().projectId)) &&
-        get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.userId == request.auth.uid &&
-        exists(/databases/$(database)/documents/clips/$(incoming().clipId)) &&
-        get(/databases/$(database)/documents/clips/$(incoming().clipId)).data.userId == request.auth.uid;
-      allow update: if isValidId(exportId) &&
-        isVerified() &&
-        existing().userId == request.auth.uid &&
-        isValidExport(incoming()) &&
-        incoming().exportId == existing().exportId &&
-        incoming().projectId == existing().projectId &&
-        incoming().clipId == existing().clipId &&
-        incoming().userId == existing().userId &&
-        incoming().createdAt == existing().createdAt &&
-        incoming().updatedAt == request.time &&
-        !(existing().status in ['Completed']) &&
-        incoming().diff(existing()).affectedKeys().hasOnly([
-          'status', 'progress', 'stageMessage', 'errorMessage',
-          'videoUrl', 'subtitleSrtUrl', 'subtitleVttUrl', 'updatedAt'
-        ]);
-      allow delete: if isValidId(exportId) && isVerified() && existing().userId == request.auth.uid;
+      allow get, list, create, update, delete: if true;
     }
   }
 }
