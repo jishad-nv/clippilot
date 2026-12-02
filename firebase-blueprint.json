@@ -1,0 +1,488 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated ClipPilot AI user profile and default workspace preferences",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 254
+        },
+        "profileImage": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "preferences": {
+          "type": "object",
+          "properties": {
+            "defaultClipDuration": { "type": "number" },
+            "defaultExportFormat": {
+              "type": "string",
+              "enum": ["YouTube Shorts", "Instagram Reels", "Square", "Landscape"]
+            },
+            "defaultCaptionLanguage": {
+              "type": "string",
+              "enum": ["English", "Malayalam", "Hindi", "Other"]
+            },
+            "defaultCaptionStyle": {
+              "type": "string",
+              "enum": [
+                "Minimal White",
+                "Bold Viral",
+                "Podcast Highlight",
+                "Modern Gradient",
+                "Clean Professional",
+                "Modern Minimal",
+                "Bold Shorts",
+                "Highlight Keywords",
+                "Podcast Style",
+                "Clean Subtitle"
+              ]
+            }
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "name", "email", "profileImage", "createdAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Uploaded source video project with short-form configuration and Phase 2/3 metadata",
+      "type": "object",
+      "properties": {
+        "projectId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "originalFileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 260
+        },
+        "originalVideoUrl": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "storagePath": {
+          "type": "string",
+          "maxLength": 512
+        },
+        "storageProvider": {
+          "type": "string",
+          "enum": ["firebase_storage", "gcs"]
+        },
+        "fileSize": { "type": "number" },
+        "duration": { "type": "number" },
+        "videoType": {
+          "type": "string",
+          "enum": [
+            "Podcast",
+            "Interview",
+            "Gaming",
+            "Education",
+            "Motivation",
+            "Business",
+            "General Video"
+          ]
+        },
+        "targetPlatform": {
+          "type": "string",
+          "enum": ["YouTube Shorts", "Instagram Reels", "Both"]
+        },
+        "clipDuration": { "type": "number" },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["9:16 Vertical", "16:9 Landscape", "1:1 Square"]
+        },
+        "captionsEnabled": { "type": "boolean" },
+        "captionLanguage": {
+          "type": "string",
+          "enum": ["English", "Malayalam", "Hindi", "Other"]
+        },
+        "captionStyle": {
+          "type": "string",
+          "enum": [
+            "Minimal White",
+            "Bold Viral",
+            "Podcast Highlight",
+            "Modern Gradient",
+            "Clean Professional",
+            "Modern Minimal",
+            "Bold Shorts",
+            "Highlight Keywords",
+            "Podcast Style",
+            "Clean Subtitle"
+          ]
+        },
+        "geminiModel": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "numberOfClips": {
+          "type": "string",
+          "enum": ["3", "5", "10", "15", "Let AI decide"]
+        },
+        "projectStatus": {
+          "type": "string",
+          "enum": [
+            "uploaded",
+            "queued_phase2",
+            "processing",
+            "completed",
+            "failed",
+            "Uploaded",
+            "Queued",
+            "Preprocessing",
+            "Transcribing",
+            "Analyzing",
+            "Selecting Clips",
+            "Rendering",
+            "Uploading Results",
+            "Completed",
+            "Failed"
+          ]
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["file_upload", "youtube_import"]
+        },
+        "youtubeUrl": { "type": "string", "maxLength": 512 },
+        "youtubeVideoId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "youtubeTitle": { "type": "string", "maxLength": 200 },
+        "youtubeChannelName": { "type": "string", "maxLength": 120 },
+        "youtubeThumbnailUrl": { "type": "string", "maxLength": 2048 },
+        "authorizedSourceType": {
+          "type": "string",
+          "enum": ["owner_file_upload", "cloud_storage_url"]
+        },
+        "authorizedSourceLabel": { "type": "string", "maxLength": 260 },
+        "generatedClipIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 128,
+            "pattern": "^[a-zA-Z0-9_\\-]+$"
+          }
+        },
+        "audioUrl": { "type": "string", "maxLength": 2048 },
+        "transcriptUrl": { "type": "string", "maxLength": 2048 },
+        "thumbnailUrl": { "type": "string", "maxLength": 2048 },
+        "detectedLanguage": { "type": "string", "maxLength": 64 },
+        "videoWidth": { "type": "number" },
+        "videoHeight": { "type": "number" },
+        "videoFps": { "type": "number" },
+        "hasAudio": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "projectId",
+        "userId",
+        "projectName",
+        "originalFileName",
+        "originalVideoUrl",
+        "storagePath",
+        "storageProvider",
+        "fileSize",
+        "duration",
+        "videoType",
+        "targetPlatform",
+        "clipDuration",
+        "aspectRatio",
+        "captionsEnabled",
+        "captionLanguage",
+        "numberOfClips",
+        "projectStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Clip": {
+      "title": "Clip",
+      "description": "Generated and user-editable short-form clip tied to a user project",
+      "type": "object",
+      "properties": {
+        "clipId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "startTime": { "type": "number" },
+        "endTime": { "type": "number" },
+        "originalStartTime": { "type": "number" },
+        "originalEndTime": { "type": "number" },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "description": { "type": "string", "maxLength": 1000 },
+        "score": { "type": "number" },
+        "hook": { "type": "string", "maxLength": 400 },
+        "reason": { "type": "string", "maxLength": 1000 },
+        "category": { "type": "string", "maxLength": 80 },
+        "confidence": { "type": "number" },
+        "suggestedTitles": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 160 }
+        },
+        "hashtags": {
+          "type": "array",
+          "items": { "type": "string", "maxLength": 64 }
+        },
+        "thumbnailText": { "type": "string", "maxLength": 120 },
+        "videoUrl": { "type": "string", "maxLength": 2048 },
+        "thumbnailUrl": { "type": "string", "maxLength": 2048 },
+        "subtitleSrtUrl": { "type": "string", "maxLength": 2048 },
+        "subtitleVttUrl": { "type": "string", "maxLength": 2048 },
+        "captionStyle": {
+          "type": "string",
+          "enum": [
+            "Minimal White",
+            "Bold Viral",
+            "Podcast Highlight",
+            "Modern Gradient",
+            "Clean Professional",
+            "Modern Minimal",
+            "Bold Shorts",
+            "Highlight Keywords",
+            "Podcast Style",
+            "Clean Subtitle"
+          ]
+        },
+        "captionsEnabled": { "type": "boolean" },
+        "captionConfig": { "type": "object" },
+        "customCues": { "type": "array" },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["9:16 Vertical", "16:9 Landscape", "1:1 Square"]
+        },
+        "cropXOffset": { "type": "number" },
+        "framingMode": {
+          "type": "string",
+          "enum": ["subject_tracked", "center_fallback", "manual"]
+        },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "fps": { "type": "number" },
+        "renderStatus": {
+          "type": "string",
+          "enum": ["pending", "rendered", "failed"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "clipId",
+        "projectId",
+        "userId",
+        "startTime",
+        "endTime",
+        "title",
+        "description",
+        "score",
+        "videoUrl",
+        "thumbnailUrl",
+        "createdAt"
+      ]
+    },
+    "Job": {
+      "title": "Job",
+      "description": "Video analysis and clipping job state",
+      "type": "object",
+      "properties": {
+        "jobId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Uploaded",
+            "Queued",
+            "Preprocessing",
+            "Transcribing",
+            "Analyzing",
+            "Selecting Clips",
+            "Rendering",
+            "Uploading Results",
+            "Completed",
+            "Failed",
+            "Cancelled",
+            "queued_phase2",
+            "pending",
+            "processing",
+            "completed",
+            "failed",
+            "cancelled"
+          ]
+        },
+        "progress": { "type": "number" },
+        "errorMessage": { "type": "string", "maxLength": 1000 },
+        "stageMessage": { "type": "string", "maxLength": 500 },
+        "processingMode": {
+          "type": "string",
+          "enum": ["local_async_worker", "cloud_tasks"]
+        },
+        "geminiModel": { "type": "string", "maxLength": 100 },
+        "attemptCount": { "type": "number" },
+        "clipsGeneratedCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "jobId",
+        "projectId",
+        "userId",
+        "status",
+        "progress",
+        "errorMessage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Export": {
+      "title": "Export",
+      "description": "Rendered clip export job history tied to a clip and project",
+      "type": "object",
+      "properties": {
+        "exportId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clipId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clipTitle": { "type": "string", "maxLength": 160 },
+        "preset": {
+          "type": "string",
+          "enum": ["YouTube Shorts", "Instagram Reels", "Square", "Landscape"]
+        },
+        "quality": {
+          "type": "string",
+          "enum": ["High Quality", "Standard Quality", "Custom Settings"]
+        },
+        "captionsEnabled": { "type": "boolean" },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["9:16 Vertical", "16:9 Landscape", "1:1 Square"]
+        },
+        "width": { "type": "number" },
+        "height": { "type": "number" },
+        "fps": { "type": "number" },
+        "status": {
+          "type": "string",
+          "enum": ["Queued", "Preparing", "Rendering", "Uploading Results", "Completed", "Failed"]
+        },
+        "progress": { "type": "number" },
+        "videoUrl": { "type": "string", "maxLength": 2048 },
+        "errorMessage": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "exportId",
+        "projectId",
+        "clipId",
+        "userId",
+        "preset",
+        "quality",
+        "status",
+        "progress",
+        "errorMessage",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user profiles and default workspace preferences isolated by userId"
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Uploaded video projects owned by a single user"
+    },
+    "/clips/{clipId}": {
+      "schema": { "$ref": "#/entities/Clip" },
+      "description": "Short-form clips derived from an existing user project"
+    },
+    "/jobs/{jobId}": {
+      "schema": { "$ref": "#/entities/Job" },
+      "description": "Processing and Phase 2 queue jobs linked to an existing user project"
+    },
+    "/exports/{exportId}": {
+      "schema": { "$ref": "#/entities/Export" },
+      "description": "Rendered export jobs linked to an owned project and clip"
+    }
+  }
+}

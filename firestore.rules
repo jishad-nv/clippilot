@@ -1,0 +1,426 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidCaptionStyle(style) {
+      return style in [
+        'Minimal White',
+        'Bold Viral',
+        'Podcast Highlight',
+        'Modern Gradient',
+        'Clean Professional',
+        'Modern Minimal',
+        'Bold Shorts',
+        'Highlight Keywords',
+        'Podcast Style',
+        'Clean Subtitle'
+      ];
+    }
+
+    function isValidUserPreferences(prefs) {
+      return prefs is map &&
+        prefs.keys().hasAll(['defaultClipDuration', 'defaultExportFormat', 'defaultCaptionLanguage', 'defaultCaptionStyle']) &&
+        prefs.keys().hasOnly(['defaultClipDuration', 'defaultExportFormat', 'defaultCaptionLanguage', 'defaultCaptionStyle']) &&
+        prefs.defaultClipDuration is number && prefs.defaultClipDuration >= 5 && prefs.defaultClipDuration <= 600 &&
+        prefs.defaultExportFormat in ['YouTube Shorts', 'Instagram Reels', 'Square', 'Landscape'] &&
+        prefs.defaultCaptionLanguage in ['English', 'Malayalam', 'Hindi', 'Other'] &&
+        isValidCaptionStyle(prefs.defaultCaptionStyle);
+    }
+
+    function isValidCaptionConfig(cfg) {
+      return cfg is map &&
+        cfg.keys().hasAll(['fontSize', 'fontWeight', 'primaryColor', 'highlightColor', 'backgroundColor', 'position', 'safeMarginPct']) &&
+        cfg.keys().hasOnly(['fontSize', 'fontWeight', 'primaryColor', 'highlightColor', 'backgroundColor', 'position', 'safeMarginPct']) &&
+        cfg.fontSize is number && cfg.fontSize >= 60 && cfg.fontSize <= 180 &&
+        cfg.fontWeight in ['normal', 'semibold', 'bold', 'extrabold'] &&
+        cfg.primaryColor is string && cfg.primaryColor.size() <= 20 &&
+        cfg.highlightColor is string && cfg.highlightColor.size() <= 20 &&
+        cfg.backgroundColor is string && cfg.backgroundColor.size() <= 20 &&
+        cfg.position in ['bottom', 'center', 'top'] &&
+        cfg.safeMarginPct is number && cfg.safeMarginPct >= 4 && cfg.safeMarginPct <= 35;
+    }
+
+    // Validation Blueprints
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'name', 'email', 'profileImage', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'name', 'email', 'profileImage', 'preferences', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.profileImage is string && data.profileImage.size() <= 1000 &&
+        (!('preferences' in data) || isValidUserPreferences(data.preferences)) &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'projectId', 'userId', 'projectName', 'originalFileName',
+          'originalVideoUrl', 'storagePath', 'storageProvider', 'fileSize',
+          'duration', 'videoType', 'targetPlatform', 'clipDuration',
+          'aspectRatio', 'captionsEnabled', 'captionLanguage', 'numberOfClips',
+          'projectStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'projectId', 'userId', 'projectName', 'originalFileName',
+          'originalVideoUrl', 'storagePath', 'storageProvider', 'fileSize',
+          'duration', 'videoType', 'targetPlatform', 'clipDuration',
+          'aspectRatio', 'captionsEnabled', 'captionLanguage', 'captionStyle',
+          'geminiModel', 'numberOfClips', 'projectStatus', 'sourceType',
+          'youtubeUrl', 'youtubeVideoId', 'youtubeTitle', 'youtubeChannelName',
+          'youtubeThumbnailUrl', 'authorizedSourceType', 'authorizedSourceLabel',
+          'generatedClipIds', 'audioUrl', 'transcriptUrl', 'thumbnailUrl',
+          'detectedLanguage', 'videoWidth', 'videoHeight', 'videoFps',
+          'hasAudio', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.projectId) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.projectName is string && data.projectName.size() >= 1 && data.projectName.size() <= 160 &&
+        data.originalFileName is string && data.originalFileName.size() >= 1 && data.originalFileName.size() <= 260 &&
+        data.originalVideoUrl is string && data.originalVideoUrl.size() >= 1 && data.originalVideoUrl.size() <= 2048 &&
+        data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 512 &&
+        data.storageProvider in ['firebase_storage', 'gcs'] &&
+        data.fileSize is number && data.fileSize > 0 &&
+        data.duration is number && data.duration >= 0 && data.duration <= 86400 &&
+        data.videoType in ['Podcast', 'Interview', 'Gaming', 'Education', 'Motivation', 'Business', 'General Video'] &&
+        data.targetPlatform in ['YouTube Shorts', 'Instagram Reels', 'Both'] &&
+        data.clipDuration is number && data.clipDuration >= 5 && data.clipDuration <= 600 &&
+        data.aspectRatio in ['9:16 Vertical', '16:9 Landscape', '1:1 Square'] &&
+        data.captionsEnabled is bool &&
+        data.captionLanguage in ['English', 'Malayalam', 'Hindi', 'Other'] &&
+        (!('captionStyle' in data) || isValidCaptionStyle(data.captionStyle)) &&
+        (!('geminiModel' in data) || (data.geminiModel is string && data.geminiModel.size() >= 1 && data.geminiModel.size() <= 100)) &&
+        data.numberOfClips in ['3', '5', '10', '15', 'Let AI decide'] &&
+        data.projectStatus in [
+          'uploaded', 'queued_phase2', 'processing', 'completed', 'failed',
+          'Uploaded', 'Queued', 'Preprocessing', 'Transcribing', 'Analyzing',
+          'Selecting Clips', 'Rendering', 'Uploading Results', 'Completed', 'Failed'
+        ] &&
+        (!('sourceType' in data) || data.sourceType in ['file_upload', 'youtube_import']) &&
+        (!('youtubeUrl' in data) || (data.youtubeUrl is string && data.youtubeUrl.size() <= 512)) &&
+        (!('youtubeVideoId' in data) || (data.youtubeVideoId is string && data.youtubeVideoId.size() <= 32 && data.youtubeVideoId.matches('^[a-zA-Z0-9_\\-]+$'))) &&
+        (!('youtubeTitle' in data) || (data.youtubeTitle is string && data.youtubeTitle.size() <= 200)) &&
+        (!('youtubeChannelName' in data) || (data.youtubeChannelName is string && data.youtubeChannelName.size() <= 120)) &&
+        (!('youtubeThumbnailUrl' in data) || (data.youtubeThumbnailUrl is string && data.youtubeThumbnailUrl.size() <= 2048)) &&
+        (!('authorizedSourceType' in data) || data.authorizedSourceType in ['owner_file_upload', 'cloud_storage_url']) &&
+        (!('authorizedSourceLabel' in data) || (data.authorizedSourceLabel is string && data.authorizedSourceLabel.size() <= 260)) &&
+        (!('generatedClipIds' in data) || (data.generatedClipIds is list && data.generatedClipIds.size() <= 100 && (data.generatedClipIds.size() == 0 || isValidId(data.generatedClipIds[0])))) &&
+        (!('audioUrl' in data) || (data.audioUrl is string && data.audioUrl.size() <= 2048)) &&
+        (!('transcriptUrl' in data) || (data.transcriptUrl is string && data.transcriptUrl.size() <= 2048)) &&
+        (!('thumbnailUrl' in data) || (data.thumbnailUrl is string && data.thumbnailUrl.size() <= 2048)) &&
+        (!('detectedLanguage' in data) || (data.detectedLanguage is string && data.detectedLanguage.size() <= 64)) &&
+        (!('videoWidth' in data) || (data.videoWidth is number && data.videoWidth >= 0 && data.videoWidth <= 16384)) &&
+        (!('videoHeight' in data) || (data.videoHeight is number && data.videoHeight >= 0 && data.videoHeight <= 16384)) &&
+        (!('videoFps' in data) || (data.videoFps is number && data.videoFps >= 0 && data.videoFps <= 240)) &&
+        (!('hasAudio' in data) || data.hasAudio is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidClip(data) {
+      return data.keys().hasAll([
+          'clipId', 'projectId', 'userId', 'startTime', 'endTime',
+          'title', 'description', 'score', 'videoUrl', 'thumbnailUrl', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'clipId', 'projectId', 'userId', 'startTime', 'endTime',
+          'originalStartTime', 'originalEndTime', 'title', 'description',
+          'score', 'hook', 'reason', 'category', 'confidence',
+          'suggestedTitles', 'hashtags', 'thumbnailText',
+          'videoUrl', 'thumbnailUrl', 'subtitleSrtUrl', 'subtitleVttUrl',
+          'captionStyle', 'captionsEnabled', 'captionConfig', 'customCues',
+          'aspectRatio', 'cropXOffset', 'framingMode', 'width', 'height',
+          'fps', 'renderStatus', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.clipId) &&
+        isValidId(data.projectId) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.startTime is number && data.startTime >= 0 &&
+        data.endTime is number && data.endTime > data.startTime &&
+        (!('originalStartTime' in data) || (data.originalStartTime is number && data.originalStartTime >= 0)) &&
+        (!('originalEndTime' in data) || (data.originalEndTime is number && data.originalEndTime > 0)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.description is string && data.description.size() <= 1000 &&
+        data.score is number && data.score >= 0 && data.score <= 100 &&
+        (!('hook' in data) || (data.hook is string && data.hook.size() <= 400)) &&
+        (!('reason' in data) || (data.reason is string && data.reason.size() <= 1000)) &&
+        (!('category' in data) || (data.category is string && data.category.size() <= 80)) &&
+        (!('confidence' in data) || (data.confidence is number && data.confidence >= 0 && data.confidence <= 1)) &&
+        (!('suggestedTitles' in data) || (data.suggestedTitles is list && data.suggestedTitles.size() <= 10)) &&
+        (!('hashtags' in data) || (data.hashtags is list && data.hashtags.size() <= 20)) &&
+        (!('thumbnailText' in data) || (data.thumbnailText is string && data.thumbnailText.size() <= 120)) &&
+        data.videoUrl is string && data.videoUrl.size() <= 2048 &&
+        data.thumbnailUrl is string && data.thumbnailUrl.size() <= 2048 &&
+        (!('subtitleSrtUrl' in data) || (data.subtitleSrtUrl is string && data.subtitleSrtUrl.size() <= 2048)) &&
+        (!('subtitleVttUrl' in data) || (data.subtitleVttUrl is string && data.subtitleVttUrl.size() <= 2048)) &&
+        (!('captionStyle' in data) || isValidCaptionStyle(data.captionStyle)) &&
+        (!('captionsEnabled' in data) || data.captionsEnabled is bool) &&
+        (!('captionConfig' in data) || isValidCaptionConfig(data.captionConfig)) &&
+        (!('customCues' in data) || (data.customCues is list && data.customCues.size() <= 300)) &&
+        (!('aspectRatio' in data) || data.aspectRatio in ['9:16 Vertical', '16:9 Landscape', '1:1 Square']) &&
+        (!('cropXOffset' in data) || (data.cropXOffset is number && data.cropXOffset >= 0 && data.cropXOffset <= 1)) &&
+        (!('framingMode' in data) || data.framingMode in ['subject_tracked', 'center_fallback', 'manual']) &&
+        (!('width' in data) || (data.width is number && data.width >= 0 && data.width <= 16384)) &&
+        (!('height' in data) || (data.height is number && data.height >= 0 && data.height <= 16384)) &&
+        (!('fps' in data) || (data.fps is number && data.fps >= 0 && data.fps <= 240)) &&
+        (!('renderStatus' in data) || data.renderStatus in ['pending', 'rendered', 'failed']) &&
+        data.createdAt is timestamp &&
+        (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    function isValidJob(data) {
+      return data.keys().hasAll([
+          'jobId', 'projectId', 'userId', 'status', 'progress',
+          'errorMessage', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'jobId', 'projectId', 'userId', 'status', 'progress',
+          'errorMessage', 'stageMessage', 'processingMode', 'geminiModel',
+          'attemptCount', 'clipsGeneratedCount', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.jobId) &&
+        isValidId(data.projectId) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.status in [
+          'Uploaded', 'Queued', 'Preprocessing', 'Transcribing', 'Analyzing',
+          'Selecting Clips', 'Rendering', 'Uploading Results', 'Completed',
+          'Failed', 'Cancelled', 'queued_phase2', 'pending', 'processing',
+          'completed', 'failed', 'cancelled'
+        ] &&
+        data.progress is number && data.progress >= 0 && data.progress <= 100 &&
+        data.errorMessage is string && data.errorMessage.size() <= 1000 &&
+        (!('stageMessage' in data) || (data.stageMessage is string && data.stageMessage.size() <= 500)) &&
+        (!('processingMode' in data) || data.processingMode in ['local_async_worker', 'cloud_tasks']) &&
+        (!('geminiModel' in data) || (data.geminiModel is string && data.geminiModel.size() >= 1 && data.geminiModel.size() <= 100)) &&
+        (!('attemptCount' in data) || (data.attemptCount is number && data.attemptCount >= 1 && data.attemptCount <= 20)) &&
+        (!('clipsGeneratedCount' in data) || (data.clipsGeneratedCount is number && data.clipsGeneratedCount >= 0 && data.clipsGeneratedCount <= 100)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidExport(data) {
+      return data.keys().hasAll([
+          'exportId', 'projectId', 'clipId', 'userId', 'preset',
+          'quality', 'status', 'progress', 'errorMessage', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'exportId', 'projectId', 'clipId', 'userId', 'clipTitle',
+          'preset', 'quality', 'captionsEnabled', 'captionStyle',
+          'aspectRatio', 'width', 'height', 'fps', 'crf',
+          'status', 'progress', 'stageMessage', 'errorMessage',
+          'videoUrl', 'subtitleSrtUrl', 'subtitleVttUrl',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.exportId) &&
+        isValidId(data.projectId) &&
+        isValidId(data.clipId) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        (!('clipTitle' in data) || (data.clipTitle is string && data.clipTitle.size() <= 160)) &&
+        data.preset in ['YouTube Shorts', 'Instagram Reels', 'Square', 'Landscape'] &&
+        data.quality in ['High Quality', 'Standard Quality', 'Custom Settings'] &&
+        (!('captionsEnabled' in data) || data.captionsEnabled is bool) &&
+        (!('captionStyle' in data) || isValidCaptionStyle(data.captionStyle)) &&
+        (!('aspectRatio' in data) || data.aspectRatio in ['9:16 Vertical', '16:9 Landscape', '1:1 Square']) &&
+        (!('width' in data) || (data.width is number && data.width >= 120 && data.width <= 3840)) &&
+        (!('height' in data) || (data.height is number && data.height >= 120 && data.height <= 3840)) &&
+        (!('fps' in data) || (data.fps is number && data.fps >= 12 && data.fps <= 120)) &&
+        (!('crf' in data) || (data.crf is number && data.crf >= 10 && data.crf <= 40)) &&
+        data.status in ['Queued', 'Preparing', 'Rendering', 'Uploading Results', 'Completed', 'Failed'] &&
+        data.progress is number && data.progress >= 0 && data.progress <= 100 &&
+        (!('stageMessage' in data) || (data.stageMessage is string && data.stageMessage.size() <= 500)) &&
+        data.errorMessage is string && data.errorMessage.size() <= 1000 &&
+        (!('videoUrl' in data) || (data.videoUrl is string && data.videoUrl.size() <= 2048)) &&
+        (!('subtitleSrtUrl' in data) || (data.subtitleSrtUrl is string && data.subtitleSrtUrl.size() <= 2048)) &&
+        (!('subtitleVttUrl' in data) || (data.subtitleVttUrl is string && data.subtitleVttUrl.size() <= 2048)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Users Collection (PII strictly isolated to owner)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == userId &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        (!('updatedAt' in incoming()) || incoming().updatedAt == request.time) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'profileImage', 'preferences', 'updatedAt']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // Projects Collection
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId) && isVerified() && existing().userId == request.auth.uid;
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(projectId) &&
+        isVerified() &&
+        isValidProject(incoming()) &&
+        incoming().projectId == projectId &&
+        incoming().projectStatus in ['uploaded', 'Uploaded'] &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(projectId) &&
+        isVerified() &&
+        existing().userId == request.auth.uid &&
+        isValidProject(incoming()) &&
+        incoming().projectId == existing().projectId &&
+        incoming().userId == existing().userId &&
+        incoming().originalFileName == existing().originalFileName &&
+        incoming().originalVideoUrl == existing().originalVideoUrl &&
+        incoming().storagePath == existing().storagePath &&
+        incoming().storageProvider == existing().storageProvider &&
+        incoming().fileSize == existing().fileSize &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'projectName', 'videoType', 'targetPlatform', 'clipDuration',
+          'aspectRatio', 'captionsEnabled', 'captionLanguage', 'captionStyle',
+          'geminiModel', 'numberOfClips', 'projectStatus', 'generatedClipIds',
+          'audioUrl', 'transcriptUrl', 'thumbnailUrl', 'detectedLanguage',
+          'videoWidth', 'videoHeight', 'videoFps', 'hasAudio', 'duration', 'updatedAt'
+        ]);
+      allow delete: if isValidId(projectId) && isVerified() && existing().userId == request.auth.uid;
+    }
+
+    // Clips Collection (Master Gate checks owned parent project)
+    match /clips/{clipId} {
+      allow get: if isValidId(clipId) && isVerified() && existing().userId == request.auth.uid;
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(clipId) &&
+        isVerified() &&
+        isValidClip(incoming()) &&
+        incoming().clipId == clipId &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/projects/$(incoming().projectId)) &&
+        get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.userId == request.auth.uid;
+      allow update: if isValidId(clipId) &&
+        isVerified() &&
+        existing().userId == request.auth.uid &&
+        isValidClip(incoming()) &&
+        incoming().clipId == existing().clipId &&
+        incoming().projectId == existing().projectId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        (!('updatedAt' in incoming()) || incoming().updatedAt == request.time) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'description', 'hook', 'category',
+          'suggestedTitles', 'hashtags', 'thumbnailText',
+          'startTime', 'endTime', 'cropXOffset',
+          'framingMode', 'captionStyle', 'captionsEnabled', 'captionConfig',
+          'customCues', 'aspectRatio',
+          'videoUrl', 'thumbnailUrl', 'subtitleSrtUrl', 'subtitleVttUrl',
+          'width', 'height', 'fps', 'renderStatus', 'updatedAt'
+        ]);
+      allow delete: if isValidId(clipId) && isVerified() && existing().userId == request.auth.uid;
+    }
+
+    // Jobs Collection (Master Gate checks owned parent project, terminal states locked)
+    match /jobs/{jobId} {
+      allow get: if isValidId(jobId) && isVerified() && existing().userId == request.auth.uid;
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(jobId) &&
+        isVerified() &&
+        isValidJob(incoming()) &&
+        incoming().jobId == jobId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().status in ['Queued', 'queued_phase2', 'pending'] &&
+        incoming().progress == 0 &&
+        exists(/databases/$(database)/documents/projects/$(incoming().projectId)) &&
+        get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.userId == request.auth.uid;
+      allow update: if isValidId(jobId) &&
+        isVerified() &&
+        existing().userId == request.auth.uid &&
+        isValidJob(incoming()) &&
+        incoming().jobId == existing().jobId &&
+        incoming().projectId == existing().projectId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        !(existing().status in ['Completed', 'completed', 'Cancelled', 'cancelled']) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'progress', 'errorMessage', 'stageMessage',
+          'processingMode', 'geminiModel', 'attemptCount',
+          'clipsGeneratedCount', 'updatedAt'
+        ]);
+      allow delete: if isValidId(jobId) && isVerified() && existing().userId == request.auth.uid;
+    }
+
+    // Exports Collection (Master Gate checks owned parent project & clip, terminal states locked)
+    match /exports/{exportId} {
+      allow get: if isValidId(exportId) && isVerified() && existing().userId == request.auth.uid;
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isValidId(exportId) &&
+        isVerified() &&
+        isValidExport(incoming()) &&
+        incoming().exportId == exportId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().status == 'Queued' &&
+        incoming().progress == 0 &&
+        exists(/databases/$(database)/documents/projects/$(incoming().projectId)) &&
+        get(/databases/$(database)/documents/projects/$(incoming().projectId)).data.userId == request.auth.uid &&
+        exists(/databases/$(database)/documents/clips/$(incoming().clipId)) &&
+        get(/databases/$(database)/documents/clips/$(incoming().clipId)).data.userId == request.auth.uid;
+      allow update: if isValidId(exportId) &&
+        isVerified() &&
+        existing().userId == request.auth.uid &&
+        isValidExport(incoming()) &&
+        incoming().exportId == existing().exportId &&
+        incoming().projectId == existing().projectId &&
+        incoming().clipId == existing().clipId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        !(existing().status in ['Completed']) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'progress', 'stageMessage', 'errorMessage',
+          'videoUrl', 'subtitleSrtUrl', 'subtitleVttUrl', 'updatedAt'
+        ]);
+      allow delete: if isValidId(exportId) && isVerified() && existing().userId == request.auth.uid;
+    }
+  }
+}

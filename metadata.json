@@ -1,0 +1,8 @@
+{
+  "name": "ClipPilot AI",
+  "description": "Turn long videos into short, powerful moments with automated cloud video management and Phase 2 AI clipping architecture.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
